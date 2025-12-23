@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Verification Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .form-section {
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .form-group input,
+        .form-group select {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 32px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .results-section {
+            padding: 30px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #333;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        th {
+            padding: 16px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 14px;
+        }
+
+        tbody tr:hover {
+            background: #f8f9fa;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            display: inline-block;
+        }
+
+        .status-completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #f5c6cb;
+        }
+
+        .info-message {
+            background: #d1ecf1;
+            color: #0c5460;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #bee5eb;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.3;
+        }
+
+        @media (max-width: 768px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            table {
+                font-size: 12px;
+            }
+
+            th, td {
+                padding: 12px 8px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Attendance Verification Dashboard</h1>
+        </div>
+
+        <div class="form-section">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="dayOrder">Day Order</label>
+                    <input type="number" id="dayOrder" min="1" max="6" placeholder="Enter day order (1-6)" required>
+                </div>
+                <div class="form-group">
+                    <label for="date">Date</label>
+                    <input type="date" id="date" required>
+                </div>
+                <div class="form-group">
+                    <label for="vendor">Vendor</label>
+                    <select id="vendor" required>
+                        <option value="">Select Vendor</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn" id="checkBtn">Check Attendance</button>
+        </div>
+
+        <div id="loadingIndicator" class="loading hidden">
+            <div class="spinner"></div>
+            <p>Loading attendance data...</p>
+        </div>
+
+        <div id="errorContainer" class="hidden"></div>
+
+        <div id="resultsContainer" class="results-section hidden">
+            <div class="section-title">Attendance Status</div>
+            <table id="attendanceTable">
+                <thead>
+                    <tr>
+                        <th>Department Name</th>
+                        <th>Attendance</th>
+                    </tr>
+                </thead>
+                <tbody id="attendanceBody">
+                </tbody>
+            </table>
+
+            <div id="mismatchSection" class="hidden">
+                <div class="section-title">Mismatched Day Orders</div>
+                <div class="info-message">
+                    These departments have attendance marked but their day order does not match the selected day order.
+                </div>
+                <table id="mismatchTable">
+                    <thead>
+                        <tr>
+                            <th>Department Name</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mismatchBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://sjgcgesoxyjgknrcaldj.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNqZ2NnZXNveHlqZ2tucmNhbGRqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMwMDYxODYsImV4cCI6MjA3ODU4MjE4Nn0.q_E-B_3xqMsXnQdQVjGOSUzINuMGwby7waPOg5nHdM0';
+
+        let supabaseClient;
+        
+        // Initialize Supabase client
+        function initSupabase() {
+            if (!supabaseClient) {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            }
+            return supabaseClient;
+        }
+
+        // Set today's date as default
+        document.getElementById('date').valueAsDate = new Date();
+
+        // Load vendors on page load
+        function loadVendors() {
+            const vendors = ['FACE', 'Six Phrase'];
+            const vendorSelect = document.getElementById('vendor');
+
+            vendors.forEach(vendor => {
+                const option = document.createElement('option');
+                option.value = vendor;
+                option.textContent = vendor;
+                vendorSelect.appendChild(option);
+            });
+        }
+
+        async function checkAttendance() {
+            const supabase = initSupabase();
+            const dayOrder = parseInt(document.getElementById('dayOrder').value);
+            const date = document.getElementById('date').value;
+            const vendor = document.getElementById('vendor').value;
+
+            // Validation
+            if (!dayOrder || dayOrder < 1 || dayOrder > 6) {
+                showError('Please enter a valid day order (1-6)');
+                return;
+            }
+
+            if (!date) {
+                showError('Please select a date');
+                return;
+            }
+
+            if (!vendor) {
+                showError('Please select a vendor');
+                return;
+            }
+
+            hideError();
+            showLoading();
+
+            try {
+                // Get all departments that should be on this day order
+                const { data: expectedDepts, error: deptError } = await supabase
+                    .from('day_order')
+                    .select('department_id, departments(id, name)')
+                    .eq('vendor', vendor)
+                    .eq('day_order', dayOrder);
+
+                if (deptError) throw deptError;
+
+                // Get all attendance sessions for this date and vendor
+                const { data: attendanceSessions, error: attendanceError } = await supabase
+                    .from('attendance_sessions')
+                    .select('department_id, trainers(vendor)')
+                    .eq('date', date)
+                    .eq('trainers.vendor', vendor);
+
+                if (attendanceError) throw attendanceError;
+
+                // Filter to only include sessions from the selected vendor
+                const relevantSessions = attendanceSessions.filter(
+                    session => session.trainers && session.trainers.vendor === vendor
+                );
+
+                // Get department IDs that have marked attendance
+                const markedDeptIds = new Set(relevantSessions.map(s => s.department_id));
+
+                // Build attendance status table
+                const attendanceData = expectedDepts.map(dept => ({
+                    name: dept.departments.name,
+                    status: markedDeptIds.has(dept.department_id) ? 'Completed' : 'Pending'
+                }));
+
+                // Find mismatched departments (have attendance but not in this day order)
+                const expectedDeptIds = new Set(expectedDepts.map(d => d.department_id));
+                const mismatchedDeptIds = [...markedDeptIds].filter(id => !expectedDeptIds.has(id));
+
+                let mismatchedDepts = [];
+                if (mismatchedDeptIds.length > 0) {
+                    const { data: mismatchData, error: mismatchError } = await supabase
+                        .from('departments')
+                        .select('id, name')
+                        .in('id', mismatchedDeptIds);
+
+                    if (mismatchError) throw mismatchError;
+                    mismatchedDepts = mismatchData;
+                }
+
+                displayResults(attendanceData, mismatchedDepts);
+            } catch (error) {
+                showError('Failed to fetch attendance data: ' + error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function displayResults(attendanceData, mismatchedDepts) {
+            const attendanceBody = document.getElementById('attendanceBody');
+            const mismatchBody = document.getElementById('mismatchBody');
+            const resultsContainer = document.getElementById('resultsContainer');
+            const mismatchSection = document.getElementById('mismatchSection');
+
+            // Clear previous results
+            attendanceBody.innerHTML = '';
+            mismatchBody.innerHTML = '';
+
+            // Display attendance status
+            if (attendanceData.length === 0) {
+                attendanceBody.innerHTML = `
+                    <tr>
+                        <td colspan="2" class="empty-state">
+                            <div class="empty-state-icon">📭</div>
+                            <p>No departments found for the selected day order and vendor.</p>
+                        </td>
+                    </tr>
+                `;
+            } else {
+                attendanceData.forEach(dept => {
+                    const row = document.createElement('tr');
+                    const statusClass = dept.status === 'Completed' ? 'status-completed' : 'status-pending';
+                    row.innerHTML = `
+                        <td>${dept.name}</td>
+                        <td><span class="status-badge ${statusClass}">${dept.status}</span></td>
+                    `;
+                    attendanceBody.appendChild(row);
+                });
+            }
+
+            // Display mismatched departments
+            if (mismatchedDepts.length > 0) {
+                mismatchedDepts.forEach(dept => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `<td>${dept.name}</td>`;
+                    mismatchBody.appendChild(row);
+                });
+                mismatchSection.classList.remove('hidden');
+            } else {
+                mismatchSection.classList.add('hidden');
+            }
+
+            resultsContainer.classList.remove('hidden');
+        }
+
+        function showLoading() {
+            document.getElementById('loadingIndicator').classList.remove('hidden');
+            document.getElementById('resultsContainer').classList.add('hidden');
+            document.getElementById('checkBtn').disabled = true;
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingIndicator').classList.add('hidden');
+            document.getElementById('checkBtn').disabled = false;
+        }
+
+        function showError(message) {
+            const errorContainer = document.getElementById('errorContainer');
+            errorContainer.innerHTML = `<div class="form-section"><div class="error">${message}</div></div>`;
+            errorContainer.classList.remove('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('errorContainer').classList.add('hidden');
+        }
+
+        // Load vendors when page loads
+        loadVendors();
+
+        // Add event listener for check button
+        document.getElementById('checkBtn').addEventListener('click', checkAttendance);
+    </script>
+</body>
+</html>
